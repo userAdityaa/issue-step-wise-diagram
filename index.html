@@ -1,0 +1,78 @@
+<style>
+.stepper-wrap{padding:1rem 0;font-family:var(--font-sans)}
+.progress-bar{display:flex;gap:6px;margin-bottom:1.5rem;align-items:center}
+.pip{height:4px;flex:1;border-radius:2px;background:var(--color-border-tertiary);transition:background .3s}
+.pip.done{background:#7F77DD}
+.pip.active{background:#534AB7}
+.track-badge{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500;letter-spacing:.02em}
+.track-a{background:#EEEDFE;color:#3C3489}
+.track-b{background:#E1F5EE;color:#085041}
+.track-merge{background:#FAECE7;color:#712B13}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:12px;padding:1.25rem 1.5rem;min-height:140px;transition:opacity .2s}
+.step-title{font-size:16px;font-weight:500;color:var(--color-text-primary);margin:0 0 6px}
+.step-sub{font-size:13px;color:var(--color-text-secondary);margin:0 0 1rem;line-height:1.6}
+.step-detail{font-size:13px;color:var(--color-text-secondary);line-height:1.7;margin:0}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem}
+.nav button{font-size:13px;padding:7px 18px;border-radius:8px;border:0.5px solid var(--color-border-secondary);background:transparent;color:var(--color-text-primary);cursor:pointer}
+.nav button:disabled{opacity:.35;cursor:default}
+.step-count{font-size:12px;color:var(--color-text-tertiary)}
+.connector{display:flex;align-items:center;justify-content:center;height:28px;opacity:.5}
+.conn-line{width:1px;height:100%;background:var(--color-border-secondary)}
+</style>
+
+<div class="stepper-wrap">
+  <div class="progress-bar" id="pips"></div>
+  <div id="card-area"></div>
+  <div class="nav">
+    <button id="prev" onclick="move(-1)">← Back</button>
+    <span class="step-count" id="counter"></span>
+    <button id="next" onclick="move(1)">Next →</button>
+  </div>
+</div>
+
+<script>
+const steps = [
+  {track:"a", label:"Issue #3690 — Form config navigation", title:"Start: add form config navigation", sub:"Goal: admins need direct navigation from form templates to settings or tags pages.", detail:"Currently, admins have no way to jump directly from a form to its related settings or tags. This issue introduces that navigation flow end-to-end."},
+  {track:"a", label:"Track A — Step 1", title:"Create central registry + resolver", sub:"Build a single source of truth for all navigation destinations.", detail:"A registry maps destination names (e.g. 'settings', 'tags') to their URLs. A resolver translates form context into concrete links at runtime, so the destination logic lives in one place."},
+  {track:"a", label:"Track A — Step 2", title:"Inject destinations into handler context", sub:"Make resolved links available inside form handlers.", detail:"The handler context is extended so that when a form is submitted or rendered, the correct destination URLs are already computed and attached — no ad-hoc lookups needed downstream."},
+  {track:"a", label:"Track A — Step 3", title:"Render reusable admin banner in form templates", sub:"A shared banner component goes into all form templates.", detail:"The banner reads destination URLs from context and renders navigation links. Reusable means a single template change rolls out across every form type."},
+  {track:"a", label:"Track A — Step 4", title:"Admins can jump to settings or tags pages", sub:"The navigation is live and clickable.", detail:"Admins see the banner on each form and can click directly to the settings or tags page for that form — skipping several manual navigation steps."},
+  {track:"b", label:"Issue #2707 — Flexible teacher fields", title:"Start: flexible teacher custom fields", sub:"Goal: admins can define custom data fields on teacher class records.", detail:"Static teacher forms can't capture school-specific data. This issue introduces fully dynamic field definitions stored in the database, so admins can configure fields without code changes."},
+  {track:"b", label:"Track B — Step 1", title:"Add DB models for field definitions + responses", sub:"Two new tables: one for field schemas, one for values.", detail:"FieldDefinition stores the field name, type, and options. FieldResponse stores the actual values per teacher/class. Separating them keeps definitions stable while responses accumulate over time."},
+  {track:"b", label:"Track B — Step 2", title:"Build dynamic teacher class form fields from DB", sub:"Form fields are generated at runtime from definitions.", detail:"Instead of hard-coded HTML inputs, the form builder queries FieldDefinition records and renders the appropriate input type. Adding or removing a field requires only a DB change, not a deploy."},
+  {track:"b", label:"Track B — Step 3", title:"Save and load responses with compatibility fallback", sub:"Responses persist with a legacy-safe migration path.", detail:"New responses save to the FieldResponse table. A fallback layer reads old data from wherever it previously lived, so existing records continue to display correctly during the transition."},
+  {track:"b", label:"Track B — Step 4", title:"Show responses in admin views and exports", sub:"Custom field values surface in tables and CSV exports.", detail:"Admin list views gain columns for each custom field. The export pipeline reads FieldResponse records so downloaded CSVs include all custom data, with column headers matching field labels."},
+  {track:"merge", label:"Cross-issue integration", title:"Cross-issue integration", sub:"Both tracks converge here.", detail:"The admin banner (Track A) and the custom field responses (Track B) now exist independently. Integration ensures the banner's destination links remain correct regardless of whether the form uses legacy or new dynamic fields."},
+  {track:"merge", label:"Final outcome", title:"Banner links correct in legacy and new modes", sub:"The feature is complete.", detail:"Regardless of how a form's fields are configured — old static fields or new dynamic ones — the admin banner always resolves and renders correct navigation links. Both issues are fully delivered."},
+];
+
+let cur = 0;
+const trackName = {a:"Track A", b:"Track B", merge:"Merge"};
+const badgeClass = {a:"track-a", b:"track-b", merge:"track-merge"};
+
+function render(){
+  const s = steps[cur];
+  document.getElementById('counter').textContent = (cur+1)+' / '+steps.length;
+  document.getElementById('prev').disabled = cur===0;
+  document.getElementById('next').disabled = cur===steps.length-1;
+
+  const pipsEl = document.getElementById('pips');
+  pipsEl.innerHTML = steps.map((_,i)=>`<div class="pip ${i<cur?'done':i===cur?'active':''}" title="Step ${i+1}"></div>`).join('');
+
+  document.getElementById('card-area').innerHTML = `
+    <span class="track-badge ${badgeClass[s.track]}">${s.label}</span>
+    <div style="height:10px"></div>
+    <div class="card">
+      <p class="step-title">${s.title}</p>
+      <p class="step-sub">${s.sub}</p>
+      <p class="step-detail">${s.detail}</p>
+    </div>`;
+}
+
+function move(d){
+  cur = Math.max(0, Math.min(steps.length-1, cur+d));
+  render();
+}
+
+render();
+</script>
